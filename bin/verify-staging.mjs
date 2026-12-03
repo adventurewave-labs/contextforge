@@ -81,11 +81,11 @@ async function probe(base, signal, name, path, check, compressed) {
 
 function checkHealth(expected) {
   return (name, body) => {
-    const observedRevision = isSha(body?.revision) ? body.revision.toLowerCase() : null;
+    const observedRevision = isSha(body?.revision) ? body.revision : null;
     const observed = { observedRevision };
     if (body?.ok !== true) return fail(name, 'Health did not report ok=true', observed);
     if (observedRevision === null) return fail(name, 'Revision missing or malformed', observed);
-    if (body.revision !== expected) return fail(name, 'Revision mismatch', observed);
+    if (observedRevision !== expected) return fail(name, 'Revision mismatch', observed);
     return { name, status: 'pass', ...observed };
   };
 }

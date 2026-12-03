@@ -110,6 +110,7 @@ function redirect(location) {
 const failures = [
   ['/health', { ok: true, revision: other }, 'Revision mismatch', other],
   ['/api/health', { ok: true, revision: other }, 'Revision mismatch', other],
+  ['/health', { ok: true, revision: sha.toUpperCase() }, 'Revision mismatch', sha.toUpperCase()],
   ['/health', { ok: true }, 'Revision missing or malformed', null],
   ['/api/health', { ok: true }, 'Revision missing or malformed', null],
   ['/api/health', { ok: true, revision: 42 }, 'Revision missing or malformed', null],

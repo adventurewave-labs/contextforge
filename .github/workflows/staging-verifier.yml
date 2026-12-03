@@ -39,6 +39,7 @@ jobs:
                 fi
                 sleep 1
               done
+              docker logs "$container" >&2
               echo 'Runtime image did not become healthy' >&2
               exit 1
             )
