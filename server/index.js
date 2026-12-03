@@ -14,6 +14,9 @@ const { SHARE_MAX_CHARS } = require('./lib/store');
 const { createJobStoreClient } = require('./lib/job-store-worker');
 const { CHAT_PATH, createChatProxy } = require('./lib/chat-proxy');
 const pkg = require('../package.json');
+const { resolveRevision } = require('./lib/revision');
+
+let revision;
 
 const PORT = process.env.PORT || 3000;
 const MAX_BODY = 8 * 1024 * 1024; // 8MB
@@ -209,6 +212,15 @@ function serveStatic(req, res, urlPath) {
 // --- OpenAPI description (kept adjacent to the routes it describes) ---
 function openapi() {
   const errResp = { '400': { description: 'Malformed or invalid request body' }, '429': { description: 'Rate limited' } };
+  const health = { get: { summary: 'Health + stats', responses: {
+    '200': {
+      description: 'Healthy. Build revision is optional.',
+      content: { 'application/json': { schema: {
+        type: 'object',
+        properties: { revision: { type: 'string', pattern: '^[0-9a-f]{40}$' } },
+      } } },
+    },
+  } } };
   return {
     openapi: '3.0.3',
     info: {
@@ -219,7 +231,8 @@ function openapi() {
     },
     servers: [{ url: '/' }],
     paths: {
-      '/health': { get: { summary: 'Health + stats', responses: { '200': { description: 'ok' } } } },
+      '/health': health,
+      '/api/health': health,
       '/api/models': { get: { summary: 'Model catalog with pricing snapshot', responses: { '200': { description: 'catalog' } } } },
       '/api/stats': { get: { summary: 'Lifetime forge stats (persisted in SQLite; storage field reports sqlite|memory)', responses: { '200': { description: 'stats' } } } },
       '/api/jobs/{jobId}/share': {
@@ -463,6 +476,7 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, {
         ok: true,
         version: pkg.version,
+        revision,
         node: process.version,
         uptime: Math.round(process.uptime()),
         memory: { heapUsedMb: +(mem.heapUsed / 1048576).toFixed(1), rssMb: +(mem.rss / 1048576).toFixed(1) },
@@ -525,6 +539,7 @@ const server = http.createServer(async (req, res) => {
 });
 
 async function start() {
+  revision = resolveRevision(process.env.RAILWAY_GIT_COMMIT_SHA);
   await jobStore.request('getStats'); // open the store at boot so a storage fallback is logged before traffic
   return new Promise((resolve) => {
     server.listen(PORT, () => {
