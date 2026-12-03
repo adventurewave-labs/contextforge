@@ -1,0 +1,59 @@
+name: Staging verifier
+
+on:
+  pull_request:
+    branches: [prdloop/contextforge-railway-staging]
+
+permissions:
+  contents: read
+
+jobs:
+  runtime-image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm test
+      - name: Verify the module in the final image
+        shell: bash
+        run: |
+          set -euo pipefail
+          sha=$(git rev-parse HEAD)
+          verifier=/opt/contextforge/bin/verify-staging.mjs
+          verify_image() {
+            local image=$1
+            shift
+            local container
+            container=$(docker run --detach "$@" "$image")
+            (
+              trap 'docker rm --force "$container" >/dev/null' EXIT
+              for attempt in {1..30}; do
+                if docker exec "$container" wget -qO /dev/null http://127.0.0.1:3000/health; then
+                  docker exec "$container" node "$verifier" --base-url http://127.0.0.1:3000 --expected-sha "$sha"
+                  exit
+                fi
+                sleep 1
+              done
+              docker logs "$container" >&2
+              echo 'Runtime image did not become healthy' >&2
+              exit 1
+            )
+          }
+          docker build --tag contextforge:git .
+          verify_image contextforge:git --env "RAILWAY_GIT_COMMIT_SHA=$sha"
+
+          scripts/build-stamped-image contextforge:stamped
+          actual=$(docker run --rm --entrypoint node contextforge:stamped -e '
+            const fs = require("node:fs");
+            const path = "/app/.contextforge-revision";
+            const stamp = fs.readFileSync(path);
+            if ((fs.statSync(path).mode & 0o777) !== 0o444 || stamp.length !== 40) process.exit(1);
+            process.stdout.write(stamp);
+          ')
+          test "$actual" = "$sha"
+          verify_image contextforge:stamped
