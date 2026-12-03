@@ -183,6 +183,8 @@ clean checkout on a Docker build host. It packages the exact committed source
 and adds a read-only stamp to the image. Railway Git builds use the provider's
 Git SHA and need no stamp or runtime Git installation.
 
+For the deployment proof, see [Verify a private Railway staging deployment](docs/staging-verifier.md).
+
 ---
 
 ## The UI

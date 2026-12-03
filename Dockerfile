@@ -14,6 +14,7 @@ WORKDIR /app
 COPY package.json ./
 COPY server ./server
 COPY web ./web
+COPY bin/verify-staging.mjs /opt/contextforge/bin/verify-staging.mjs
 
 # SQLite (node:sqlite, built in) lives here. Railway: attach a volume and the
 # store follows RAILWAY_VOLUME_MOUNT_PATH automatically (see README).
