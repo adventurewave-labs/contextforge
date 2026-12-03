@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if [[ $# != 1 || -z "$1" || "$1" == -* ]]; then
+  echo 'Usage: scripts/build-stamped-image IMAGE_TAG' >&2
+  exit 2
+fi
+
+cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.."
+commit=$(git rev-parse --verify 'HEAD^{commit}')
+checkout_status=$(git status --porcelain=v1 --untracked-files=all)
+if [[ ! "$commit" =~ ^[0-9a-f]{40}$ || -n "$checkout_status" ]]; then
+  echo 'Stamped packaging requires a clean checkout of a full SHA-1 commit.' >&2
+  exit 1
+fi
+
+# Archive the pinned commit so local ignored files and later edits never enter the image.
+context=$(mktemp -d /tmp/contextforge-image.XXXXXXXX)
+trap 'rm -rf -- "$context"' EXIT
+git archive "$commit" | tar -xf - -C "$context"
+if [[ -e "$context/.contextforge-revision" || -L "$context/.contextforge-revision" ]]; then
+  echo 'The revision stamp must not be tracked.' >&2
+  exit 1
+fi
+printf '%s' "$commit" > "$context/.contextforge-revision"
+chmod 0444 "$context/.contextforge-revision"
+printf '\nCOPY --chown=0:0 --chmod=0444 .contextforge-revision /app/.contextforge-revision\n' >> "$context/Dockerfile"
+docker build --tag "$1" "$context"
