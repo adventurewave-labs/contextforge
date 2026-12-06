@@ -167,11 +167,21 @@ Share errors: `404` unknown job · `410` result no longer held (unshared results
 are kept in memory only, max 100 for 1h — restart or expiry means re-run) ·
 `413` result over 200,000 characters.
 
-### `GET /api/models` · `GET /api/stats` · `GET /health`
+### `GET /api/models` · `GET /api/stats` · `GET /health` · `GET /api/health`
 
 Model catalog with live pricing snapshot · lifetime forge stats
 (`storage: "sqlite"` when persisted, `"memory"` when the database could not be
 opened — logged at boot) · healthcheck.
+
+Both health aliases include an optional lowercase, full Git SHA in `revision`.
+At startup the server reads Railway's `RAILWAY_GIT_COMMIT_SHA` and the optional
+image stamp. When both are present, both must be valid and agree. Missing,
+invalid, or conflicting identity leaves the health response otherwise unchanged.
+
+For standalone packaging, run `scripts/build-stamped-image IMAGE_TAG` from a
+clean checkout on a Docker build host. It packages the exact committed source
+and adds a read-only stamp to the image. Railway Git builds use the provider's
+Git SHA and need no stamp or runtime Git installation.
 
 ---
 
